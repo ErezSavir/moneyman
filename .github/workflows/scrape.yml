@@ -72,7 +72,7 @@ jobs:
 
       - name: Run scraper
         run: >
-          docker run --rm
+          docker run --name scrape-debug
           -e MONEYMAN_CONFIG
           -e MONEYMAN_CONFIG_SECRET
           -e DEBUG
@@ -86,3 +86,23 @@ jobs:
           DEBUG: ${{ github.event.inputs.DEBUG || '' }}
           TZ: "Asia/Jerusalem"
           SEND_NEW_CONFIG_TO_TG: ${{ github.event.inputs.sendNewConfigToTg }}
+
+      # --- fork-only addition, not present upstream ---
+      # Captures the in-container log file (normally lost because the
+      # container previously ran with --rm) so silent startup crashes are
+      # debuggable from the Actions run instead of vanishing entirely.
+      - name: Capture container log
+        if: always()
+        run: |
+          docker cp scrape-debug:/tmp/moneyman.log ./moneyman.log || echo "no log file found"
+          docker rm -f scrape-debug || true
+
+      - name: Upload captured log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: moneyman-debug-log
+          path: moneyman.log
+          if-no-files-found: ignore
+          retention-days: 3
+      # --- end fork-only addition ---
